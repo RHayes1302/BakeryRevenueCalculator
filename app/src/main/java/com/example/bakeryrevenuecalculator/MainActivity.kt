@@ -10,17 +10,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bakeryrevenuecalculator.ui.theme.BakeryRevenueCalculatorTheme
@@ -47,11 +55,14 @@ fun BakeryRevenueCalculator() {
     var muffinsSold by remember { mutableStateOf("") }
     var cakePrice by remember { mutableStateOf("") }
     var cakesSold by remember { mutableStateOf("") }
+    val bakeryItems = remember { mutableStateListOf<BakeryItem>() }
 
-    val cookieRevenue = (cookiePrice.toDoubleOrNull() ?: 0.0) * (cookiesSold.toIntOrNull() ?: 0)
-    val muffinRevenue = (muffinPrice.toDoubleOrNull() ?: 0.0) * (muffinsSold.toIntOrNull() ?: 0)
-    val cakeRevenue   = (cakePrice.toDoubleOrNull()  ?: 0.0) * (cakesSold.toIntOrNull()  ?: 0)
-    val totalRevenue  = cookieRevenue + muffinRevenue + cakeRevenue
+    var cookieRevenue by remember { mutableStateOf(0.0) }
+    var muffinRevenue by remember { mutableStateOf(0.0) }
+    var cakeRevenue by remember { mutableStateOf(0.0) }
+    var totalRevenue by remember { mutableStateOf(0.0) }
+    var errorMessage by remember { mutableStateOf("") }
+    var bestSellingItem by remember { mutableStateOf("") }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -64,12 +75,12 @@ fun BakeryRevenueCalculator() {
         ) {
             Text(
                 text = "Bakery Revenue Calculator",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.headlineMedium
             )
             Text(
                 text = "Enter the sales information for each product",
-                fontSize = 14.sp
+                modifier = Modifier.padding(top = 16.dp),
+                style = MaterialTheme.typography.bodyMedium
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -122,17 +133,111 @@ fun BakeryRevenueCalculator() {
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Text(text = "--- Bakery Daily Revenue ---", fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "Cookies: ${currencySymbol}$cookieRevenue")
-            Text(text = "Muffins: ${currencySymbol}$muffinRevenue")
-            Text(text = "Cakes:   ${currencySymbol}$cakeRevenue")
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Total Revenue: ${currencySymbol}$totalRevenue",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
-            )
+            Button(
+                onClick = {
+                    val cookieP = cookiePrice.toDoubleOrNull()
+                    val cookieS = cookiesSold.toDoubleOrNull()
+                    val muffinP = muffinPrice.toDoubleOrNull()
+                    val muffinS = muffinsSold.toDoubleOrNull()
+                    val cakeP = cakePrice.toDoubleOrNull()
+                    val cakeS = cakesSold.toDoubleOrNull()
+
+                    if (cookieS == null || cookieP == null ||
+                        muffinS == null || muffinP == null ||
+                        cakeS == null || cakeP == null
+                    ) {
+                        errorMessage = "Please enter valid numeric values"
+                    } else {
+                        errorMessage = ""
+
+                        bakeryItems.clear()
+                        bakeryItems.add(BakeryItem("Cookie", cookieS, cookieP))
+                        bakeryItems.add(BakeryItem("Muffin", muffinS, muffinP))
+                        bakeryItems.add(BakeryItem("Cake",   cakeS,   cakeP))
+
+                        cookieRevenue = bakeryItems[0].revenue()
+                        muffinRevenue = bakeryItems[1].revenue()
+                        cakeRevenue   = bakeryItems[2].revenue()
+                        totalRevenue  = bakeryItems.sumOf { it.revenue() }
+
+                        val topItem = bakeryItems.maxByOrNull { it.revenue() }
+                        bestSellingItem = topItem?.name ?: ""
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Calculate Revenue")
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (errorMessage.isNotEmpty()) {
+                Text(
+                    text = errorMessage,
+                    color = Color.Red,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "--- Daily Revenue Report ---",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (bakeryItems.isEmpty()) {
+                        Text("No Report Available Yet")
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(120.dp)
+                        ) {
+                            items(bakeryItems) { item ->
+                                Text(
+                                    text = "${item.name}: ${currencySymbol}${"%.2f".format(item.revenue())}"
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                        }
+
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+
+                        Text(
+                            text = "Best Seller: $bestSellingItem",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF388E3C)
+                        )
+
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+
+                        Text(
+                            text = "Total Revenue: ${currencySymbol}${"%.2f".format(totalRevenue)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    }
+                }
+            }
         }
+    }
+
+@Preview(showBackground = true)
+@Composable
+fun BakeryRevenueScreenPreview() {
+    BakeryRevenueCalculatorTheme {
+        BakeryRevenueCalculator()
     }
 }
